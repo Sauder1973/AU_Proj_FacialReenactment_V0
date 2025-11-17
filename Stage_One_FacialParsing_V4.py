@@ -23,10 +23,12 @@
 
 """
 
+# Image Libaries --------------------------------------------------
 import cv2 
+import dlib
+
 from feat import Detector
-from numpy import asarray
-import numpy as np
+
 from autocrop import Cropper
 from PaletteProc import ImageROI  
 from PaletteProc import ExtendedImageROI  
@@ -37,11 +39,21 @@ from PaletteProc import Montage_FacePart
 from PIL import Image
 from skimage.feature import hog
 from skimage import data, color, exposure
-import pandas as pd
-from matplotlib import pyplot as plt
 
+from imutils import build_montages
+from imutils import face_utils
+
+
+
+# Data Processing Libraries --------------------------------------------------
+from numpy import asarray
+import numpy as np
+import pandas as pd
+
+from matplotlib import pyplot as plt
+ 
+# File Handling --------------------------------------------------
 from DataLoading import FaceLandmarksDataset
-from DataLoading import FacialDataset
 
 from SaveImages import Save_FileToClusterDirctory
 from SaveImages import Save_FilesToSingleDirctory
@@ -52,17 +64,12 @@ import os
 from pathlib import Path
 import pickle
 
-
-import DateTime
+# Date Time 
 import datetime
 import pytz
 
-#import imutils
-from imutils import build_montages
-from imutils import face_utils
 
-import dlib
-
+# Torch and Tensor Libraries --------------------------------------------------
 
 from fast_pytorch_kmeans import KMeans
 import torch
@@ -137,6 +144,8 @@ def dictToCSV(path, fileString, dictData):
 
     a_file.close()
 
+shortPlots = False
+
 
 # List of Videos to Analyze - From Directory ------------------------------------------------------------------------------
 
@@ -148,7 +157,7 @@ RyersonAV_Eyes_OutPath = "F:/ImageFrameFromVideo_TrialResults/Actor_12_Results/E
 RyersonAV_Mouth_OutPath = "F:/ImageFrameFromVideo_TrialResults/Actor_12_Results/Mouth"
 
 path = RyersonAV_Path +"/" + CurrentActor
-outPlots = False   # Use this to create the visuals showing each frame with AU and Landmark renderings.
+outPlots = True   # Use this to create the visuals showing each frame with AU and Landmark renderings.
 
 filesForAnalysis = []
 
@@ -231,9 +240,8 @@ for fileName in FilesToProcess:
     print(fileName)
     print("File Number: " + str(j))
 
-    # In the Wild - ME at the Computer
-    #fileName = "C:/Users/WesSa/OneDrive/Pictures/Camera Roll/WIN_20211115_22_58_41_Pro.mp4"
     
+    # Load video into OpenCV Video Capture Object      
     vidcap = cv2.VideoCapture(fileName) 
     
     
@@ -242,16 +250,16 @@ for fileName in FilesToProcess:
     
     success = True
     
-    # Load the cascade
-    harrcascadePath = "C:/Users/WesSa/Python37_VENV/pyfeat37\Lib/site-packages/cv2/data/haarcascade_frontalface_alt2.xml"
+    # Load the cascade - NOT USED
+    #harrcascadePath = "C:/Users/WesSa/Python37_VENV/pyfeat37\Lib/site-packages/cv2/data/haarcascade_frontalface_alt2.xml"
     #face_cascade = cv2.CascadeClassifier('classifiers/haarcascade_frontalface_alt2.xml')
-    face_cascade = cv2.CascadeClassifier(harrcascadePath)
+    #face_cascade = cv2.CascadeClassifier(harrcascadePath)
     
     facesMade = 0
     i = 0
     
     while success: 
-        
+        print("File Number: " + str(j))
         print("Frame Number: " + str(i))
         currFile = fileName
         facesMade = facesMade + 1
@@ -265,21 +273,24 @@ for fileName in FilesToProcess:
         if hasFrames: 
     
             #Preview Image:  - Colour is off since it is BGR NOT RGB
-            # plt.axis("off")
-            # plt.imshow(cv2.cvtColor(OrigImage, cv2.COLOR_BGR2RGB))
-            # plt.show()
+            plt.axis("off")
+            plt.imshow(cv2.cvtColor(OrigImage, cv2.COLOR_BGR2RGB))
+            plt.show()
         
             # ADJUST CONTRAST, RESIZE AND CONVERT TO GRAYSCALE
-            # plt.imshow(gray, interpolation='nearest')
+            #plt.imshow(gray, interpolation='nearest')
             
             image = OrigImage
+            
+            # Use this to line to provide a contrast adjustment as required.
             image = cv2.addWeighted(OrigImage, contrastLevel, np.zeros(OrigImage.shape, OrigImage.dtype), 0, 0)
             
-            # plt.imshow(cv2.cvtColor(OrigImage, cv2.COLOR_BGR2RGB))
-            # plt.show()
+            # NOT REQUIRED
+            #plt.imshow(cv2.cvtColor(OrigImage, cv2.COLOR_BGR2RGB))
+            #plt.show()
             
-            # plt.imshow(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
-            # plt.show()
+            #plt.imshow(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+            #plt.show()
             
             
             image = image_resize(image,height= 1000)
@@ -295,6 +306,10 @@ for fileName in FilesToProcess:
             # Use Cropper to Detect and Crop Face
             cropper = Cropper(face_percent = 50)
             image_Cropped = cropper.crop(image)
+     
+           
+            # plt.imshow(image_Cropped)
+            # plt.show()   
      
     
             croppedImageFound = type(image_Cropped)
@@ -334,8 +349,15 @@ for fileName in FilesToProcess:
                 PyFeat_fd,PyFeat_hog_image = detector.extract_hog(image_Cropped_HOG, orientation=orientations, 
                                           pixels_per_cell=pixels_per_cell, cells_per_block=cells_per_block, visualize=True)
     
+
+                # plt.axis("off")
+                # plt.imshow(PyFeat_hog_image)
+                # plt.show()
+    
                 # Action Unit Derivation --- WORKS WORKS WORKS WORKS !!!!                
                 processedFramesPyFeat = detector.process_frame(image_Cropped)
+                
+                type(processedFramesPyFeat)
                 
                 
                 # Pull the resulting dataframe apart to capture primary ingredients.
@@ -411,7 +433,7 @@ for fileName in FilesToProcess:
                 
                     ROI_Returned  = ExtendedImageROI (image_Cropped, np_faceONE, feat, Verbose = True)
                     
-                    #Plot ROI:
+                    # #Plot ROI:
                     # plt.axis("off")
                     # plt.imshow(ROI_Returned)
                     # plt.show()
@@ -438,6 +460,16 @@ for fileName in FilesToProcess:
                     ROI_Returned = cv2.resize(ROI_Returned, dsize=(Hog_Length, Hog_Width), interpolation=cv2.INTER_CUBIC)
                     
                     
+                    #SHOW THE PART
+                    
+                    # plt.imshow(cv2.cvtColor(ROI_Returned, cv2.COLOR_BGR2RGB))
+                    # plt.show()
+                    
+                    # plt.axis("off")
+                    # plt.imshow(ROI_Returned)
+                    # plt.show()
+                    
+                    
 
                     
                         
@@ -445,6 +477,10 @@ for fileName in FilesToProcess:
                                               pixels_per_cell=pixels_per_cell, cells_per_block=cells_per_block, visualize=True)
                     
                     print("AT FEATURE: " + feat)
+                    
+                    # plt.axis("off")
+                    # plt.imshow(PyFeat_ROI_hog_image)
+                    # plt.show()
                     
                     if feat == "mouth":
                         #print("MAIN AT mouth: " + feat)
@@ -566,25 +602,165 @@ flat_FaceLandmark.insert(0, 'ImageID', range(0, len(flat_AU)))
 
 
 # Correlation Plot of Action Units
-CorrelatedAU = flat_AU
-CorrelatedAU = CorrelatedAU.drop("ImageID", axis=1, inplace=False)
-CorrelatedAU = CorrelatedAU.drop("Filename", axis=1, inplace=False)
-CorrelatedAU = CorrelatedAU.drop("FaceID", axis=1, inplace=False)
+df_AU_Flat = flat_AU
+df_AU_Flat = df_AU_Flat.drop("ImageID", axis=1, inplace=False)
+df_AU_Flat = df_AU_Flat.drop("Filename", axis=1, inplace=False)
+df_AU_Flat = df_AU_Flat.drop("FaceID", axis=1, inplace=False)
 
-# Original Correlation
-# Plot the Correlation
+df_Emotion_Flat = flat_Emotion
+df_Emotion_Flat = df_Emotion_Flat.drop("ImageID", axis=1, inplace=False)
+df_Emotion_Flat = df_Emotion_Flat.drop("Filename", axis=1, inplace=False)
+df_Emotion_Flat = df_Emotion_Flat.drop("FaceID", axis=1, inplace=False)
+
+df_AU_Emotion = pd.concat([df_AU_Flat,df_Emotion_Flat ], axis=1)
+
+# CorrelatedLandmark = flat_FaceLandmark
+# CorrelatedLandmark = CorrelatedLandmark.drop("ImageID", axis=1, inplace=False)
+# CorrelatedLandmark = CorrelatedLandmark.drop("Filename", axis=1, inplace=False)
+
+
+
+
+# FOR ACTION UNITS - Eyes OR Mouth or BOTH
+df_FEA_Data = df_AU_Flat
+#FOR Eye Plots
+df_FEA_Data = df_FEA_Data[['AU01', 'AU02', 'AU04', 'AU05', 'AU06', 'AU07', 'AU09']]
+#FOR Mouth Plots
+df_FEA_Data = df_FEA_Data[['AU10', 'AU12', 'AU14', 'AU15', 'AU17', 'AU20', 'AU23', 'AU24', 'AU25', 'AU26', 'AU28']]
+
+
+#FOR Emotion Plots
+df_FEA_Data = df_Emotion_Flat
+df_FEA_Data = df_FEA_Data[['anger','disgust','fear','happiness','sadness','surprise','neutral']]
+
+
+# matplotlib histogram
+plt.hist(np.log(round(df_FEA_Data['neutral']*100,1)+.0000000001), color = 'blue', edgecolor = 'black',bins = 5)
+
+# seaborn histogram
+sns.distplot(round(df_FEA_Data['neutral']*100,0), hist=True, kde=False, 
+             bins=5, color = 'blue',
+             hist_kws={'edgecolor':'black'})
+# Add labels
+plt.title('Histogram of Arrival Delays')
+plt.xlabel('Delay (min)')
+plt.ylabel('Flights')
+
+
+
+
+
+# ------------------------------------------------------------------------------------
+# AU RIDGE PLOTS.
+
+df_RidgePlots = df_FEA_Data
+
+ColumnTitles = df_RidgePlots.columns.values.tolist()
+df_RidgePlots = df_RidgePlots.reset_index(drop=True)
+
+df_RidgePlots['ID'] = df_RidgePlots.index
+df_RidgePlots = pd.melt(df_RidgePlots, id_vars='ID', value_vars=ColumnTitles)
+
+#AU_Long['value'] = AU_Long['value'].round(decimals = 1) #* 100 
+
+
+
+sns.set_theme(style="white", rc={"axes.facecolor": (0, 0, 0, 0)})
+
+# Create the data
+# rs = np.random.RandomState(1979)
+# x = rs.randn(500)
+# g = np.tile(list("ABCDEFGHIJ"), 50)
+# df = pd.DataFrame(dict(x=x, g=g))
+
+
+
+x = df_RidgePlots['value'].to_numpy()
+g = df_RidgePlots['variable'].to_numpy()
+
+
+df = pd.DataFrame(dict(x = x, g = g ))
+
+
+
+# m = df.g.map(ord)
+# df["x"] += m
+
+# Initialize the FacetGrid object
+pal = sns.cubehelix_palette(10, rot=-.25, light=.7)
+g = sns.FacetGrid(df, row="g", hue="g", aspect=15, height=.5, palette=pal)
+
+# Draw the densities in a few steps
+g.map(sns.kdeplot, "x",
+      bw_adjust=.5, clip_on=False,
+      fill=True, alpha=1, linewidth=1.5)
+g.map(sns.kdeplot, "x", clip_on=False, color="w", lw=2, bw_adjust=.5)
+
+# passing color=None to refline() uses the hue mapping
+g.refline(y=0, linewidth=1, linestyle="-", color=None, clip_on=False)
+
+
+# Define and use a simple function to label the plot in axes coordinates
+def label(x, color, label):
+    ax = plt.gca()
+    ax.text(0, .2, label, fontweight="bold", color=color,
+            ha="left", va="center", transform=ax.transAxes)
+
+
+g.map(label, "x")
+
+# Set the subplots to overlap
+g.figure.subplots_adjust(hspace=-.25)
+
+# Remove axes details that don't play well with overlap
+g.set_titles("")
+g.set(yticks=[], ylabel="")
+g.despine(bottom=True, left=True)
+
+
+
+
+
+
+# ------------------------------------------------------------------------------------
+# Correlation Plots
+
+# currFlatCor = CorrelatedAU_Emotion
+# currFlatCor = CorrelatedEMOTION
+# currFlatCor = CorrelatedAU
+# currFlatCor = CorrelatedLandmark
+
+currFlatCor = df_FEA_Data
+
+
+
+
+# Original Correlation ----------------------------
+# # Plot the Correlation
+# plt.figure(figsize=(20, 20))
+# # define the mask to set the values in the upper triangle to True
+# mask = np.triu(np.ones_like(currFlatCor.corr(), dtype=np.bool))
+# heatmap = sns.heatmap(currFlatCor.corr(), mask=mask, vmin=-1, vmax=1, annot=True, cmap='BrBG')
+# heatmap.set_title('Triangle Correlation Heatmap', fontdict={'fontsize':20}, pad=16);
+
+
+
+currFlatCor = currFlatCor.corr()
 plt.figure(figsize=(20, 20))
+sns.set(font_scale=1.1)
 # define the mask to set the values in the upper triangle to True
-mask = np.triu(np.ones_like(flat_AU.corr(), dtype=np.bool))
-heatmap = sns.heatmap(flat_AU.corr(), mask=mask, vmin=-1, vmax=1, annot=True, cmap='BrBG')
-heatmap.set_title('Triangle Correlation Heatmap', fontdict={'fontsize':20}, pad=16);
-CorrelatedAU = CorrelatedAU.corr()
+mask = np.triu(np.ones_like(currFlatCor.corr(), dtype=np.bool))
+heatmap = sns.heatmap(currFlatCor.corr(), mask=mask, vmin=-1, vmax=1, annot=True, cmap='BrBG')
+heatmap.set_title('Triangle Correlation Heatmap', fontdict={'fontsize':30}, pad=16);
 
-# Correlation Plot of Facial Landmarks
-CorrelatedFaceLandmark = flat_FaceLandmark
-CorrelatedFaceLandmark = CorrelatedFaceLandmark.drop("ImageID", axis=1, inplace=False)
-CorrelatedFaceLandmark = CorrelatedFaceLandmark.drop("Filename", axis=1, inplace=False)
-CorrelatedFaceLandmark = CorrelatedFaceLandmark.corr()
+
+# Unstack the correlated values to determine top correlating pairs:
+    
+correlatedPairs = currFlatCor.unstack()
+
+
+correlatedPairs = currFlatCor.sort_values(kind="quicksort")
+correlatedPairs = currFlatCor.drop_duplicates(keep='first')
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -629,7 +805,8 @@ fileDetails.to_csv(DirToCreate+"VideoFileDetails.csv")
 CorrelatedAU.to_csv(DirToCreate+"AU_CorrelationResults.csv")
 CorrelatedFaceLandmark.to_csv(DirToCreate+"FacialLandmark_CorrelationResults.csv")
 
-
+#Write Correlation Series to Disk
+correlatedPairs.to_csv(DirToCreate+"AU_CorrelatedResults_Long.csv")
 
 
 # ---------------------------------------------------------------------------------------------------------------------------
@@ -1595,7 +1772,7 @@ if pcaComponents > len(result_LeftEye_HOG_fd_FLAT):
 
 print("PCA Components to be used: ",pcaComponents)
 
-#pcaComponents = 1000  #OVERRIDE PCVALUE HERE
+    #pcaComponents = 1000  #OVERRIDE PCVALUE HERE
 
 pca = PCA(n_components=pcaComponents)
 

@@ -169,6 +169,7 @@ fileDetails = []
 
 currFacialIndx = 2
 
+# Collect the IMAGE file Details - File Name, File and Facial Feature
 
 for root, dirs, files in os.walk(ImagePaths[currFacialIndx]):
     for file in files:

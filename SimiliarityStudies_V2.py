@@ -70,7 +70,7 @@ data_dir = directories[0]
 
 directories[16:19]
 
-for data_dir in directories[16:19]:
+for data_dir in directories[16:16]:
     
     clusterDictionary = {}
     print(data_dir)
